@@ -1,0 +1,20 @@
+name: Build EXE
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        shell: pwsh
+        run: Expand-Archive -Path voice.eax.zip -DestinationPath . -Force
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build
+        working-directory: voice.eax
+        run: msbuild voice.eax.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice.eax
+          path: voice.eax/build/voice.eax/
