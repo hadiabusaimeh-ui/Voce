@@ -9,7 +9,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip project
         shell: pwsh
-        run: Expand-Archive -Path Hadi.EAX.zip -DestinationPath . -Force
+        run: |
+          $z = Get-ChildItem -Filter "Hadi*.zip" | Select-Object -First 1
+          Write-Host "Using $($z.Name)"
+          Expand-Archive -Path $z.FullName -DestinationPath . -Force
       - uses: microsoft/setup-msbuild@v2
       - name: Build
         working-directory: Hadi.EAX
