@@ -1,0 +1,35 @@
+name: Build EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build (Release x64)
+        run: msbuild Hadi.EAX.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+
+      - name: Zip the program
+        shell: pwsh
+        run: Compress-Archive -Path build/Hadi.EAX/* -DestinationPath Hadi.EAX-win64.zip
+
+      - name: Upload the exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hadi.EAX
+          path: build/Hadi.EAX/
+
+      - name: Publish a Release (only when you push a tag like v1.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Hadi.EAX-win64.zip
