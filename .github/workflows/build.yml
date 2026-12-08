@@ -17,29 +17,45 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build (Release x64)
-        run: msbuild Hadi.EAX.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
-
-      - name: Check the exe exists
+      - name: Find the solution file
+        id: find
         shell: pwsh
         run: |
-          if (!(Test-Path "build/Hadi.EAX/Hadi.EAX.exe")) {
-            Get-ChildItem -Recurse build | Select-Object FullName
+          $sln = Get-ChildItem -Path . -Recurse -Filter "Hadi.EAX.sln" | Select-Object -First 1
+          if (-not $sln) {
+            Write-Host "Files in the repository:"
+            Get-ChildItem -Recurse -Depth 3 | ForEach-Object { $_.FullName }
+            throw "Hadi.EAX.sln was not found in the repository"
+          }
+          Write-Host "Found: $($sln.FullName)"
+          "sln=$($sln.FullName)" >> $env:GITHUB_OUTPUT
+          "dir=$($sln.DirectoryName)" >> $env:GITHUB_OUTPUT
+
+      - name: Build (Release x64)
+        shell: pwsh
+        run: msbuild "${{ steps.find.outputs.sln }}" /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+
+      - name: Collect the exe
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path "${{ steps.find.outputs.dir }}" -Recurse -Filter "Hadi.EAX.exe" | Select-Object -First 1
+          if (-not $exe) {
+            Get-ChildItem -Path "${{ steps.find.outputs.dir }}" -Recurse | ForEach-Object { $_.FullName }
             throw "Hadi.EAX.exe was not built"
           }
-
-      - name: Zip the program
-        shell: pwsh
-        run: Compress-Archive -Path build/Hadi.EAX/* -DestinationPath Hadi.EAX-win64.zip
+          Write-Host "Built: $($exe.FullName)"
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\dist" | Out-Null
+          Copy-Item "$($exe.DirectoryName)\*" "$env:GITHUB_WORKSPACE\dist" -Recurse -Force
+          Compress-Archive -Path "$env:GITHUB_WORKSPACE\dist\*" -DestinationPath "$env:GITHUB_WORKSPACE\Hadi.EAX-win64.zip" -Force
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: Hadi.EAX
-          path: build/Hadi.EAX/Hadi.EAX.exe
+          path: dist/Hadi.EAX.exe
 
       - name: Publish a Release (only on tags like v1.0)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Hadi.EAX-win64.zip
+          files: Hadi.EAX-win64.zi
