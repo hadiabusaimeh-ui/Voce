@@ -1,0 +1,45 @@
+name: Build EXE
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build (Release x64)
+        run: msbuild Hadi.EAX.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+
+      - name: Check the exe exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path "build/Hadi.EAX/Hadi.EAX.exe")) {
+            Get-ChildItem -Recurse build | Select-Object FullName
+            throw "Hadi.EAX.exe was not built"
+          }
+
+      - name: Zip the program
+        shell: pwsh
+        run: Compress-Archive -Path build/Hadi.EAX/* -DestinationPath Hadi.EAX-win64.zip
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hadi.EAX
+          path: build/Hadi.EAX/Hadi.EAX.exe
+
+      - name: Publish a Release (only on tags like v1.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Hadi.EAX-win64.zip
